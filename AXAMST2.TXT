@@ -1,0 +1,74 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. AXAPGM2.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       COPY DFHAID.
+       COPY AXAMST2.
+       01 WS-COMMAREA        PIC X(10) VALUE 'AXAPGM2'.
+       LINKAGE SECTION.
+       01 DFHCOMMAREA        PIC X(100).
+       PROCEDURE DIVISION.
+       MAIN-PARA.
+           IF EIBCALEN = 0
+               MOVE LOW-VALUES TO AXAMP2O
+               PERFORM 1500-SEND-AXAMP2
+           ELSE
+               PERFORM 3000-PROCESS-PARA
+           END-IF.
+           EXEC CICS
+               RETURN
+               TRANSID('AXA2')
+               COMMAREA(WS-COMMAREA)
+           END-EXEC.
+       1500-SEND-AXAMP2.
+           EXEC CICS
+               SEND MAP('AXAMP2')
+                    MAPSET('AXAMST2')
+                    FROM(AXAMP2O)
+                    ERASE
+           END-EXEC.
+       2000-RECEIVE-PARA.
+           EXEC CICS
+               RECEIVE MAP('AXAMP2')
+                       MAPSET('AXAMST2')
+                       INTO(AXAMP2I)
+           END-EXEC.
+       3000-PROCESS-PARA.
+           EVALUATE EIBAID
+               WHEN DFHENTER
+                   PERFORM 2000-RECEIVE-PARA
+                   PERFORM 3500-OPTION-PARA
+               WHEN DFHPF3
+                   EXEC CICS
+                       XCTL PROGRAM('AXAPGM1')
+                   END-EXEC
+               WHEN DFHPF5
+                   MOVE LOW-VALUES TO AXAMP2O
+                   PERFORM 1500-SEND-AXAMP2
+               WHEN OTHER
+                   MOVE 'INVALID KEY PRESSED' TO ERRMSGO
+                   PERFORM 1500-SEND-AXAMP2
+            END-EVALUATE.
+       3500-OPTION-PARA.
+           EVALUATE OPTI
+               WHEN '1'
+      *            MOVE 'OPTION 1 ENTERED' TO ERRMSGO
+      *            PERFORM 1500-SEND-AXAMP2
+                   EXEC CICS XCTL PROGRAM('AXAPGM3') END-EXEC
+               WHEN '2'
+      *            MOVE 'OPTION 2 ENTERED' TO ERRMSGO
+      *            PERFORM 1500-SEND-AXAMP2
+                   EXEC CICS XCTL PROGRAM('AXAPGM4') END-EXEC
+               WHEN '3'
+      *            MOVE 'OPTION 3 ENTERED' TO ERRMSGO
+      *            PERFORM 1500-SEND-AXAMP2
+                   EXEC CICS XCTL PROGRAM('AXAPGM5') END-EXEC
+               WHEN '4'
+                   MOVE 'OPTION 4 ENTERED' TO ERRMSGO
+                   PERFORM 1500-SEND-AXAMP2
+      *            EXEC CICS XCTL PROGRAM('P6') END-EXEC
+               WHEN OTHER
+                   MOVE 'INVALID OPTION' TO ERRMSGO
+                   PERFORM 1500-SEND-AXAMP2
+           END-EVALUATE.
+

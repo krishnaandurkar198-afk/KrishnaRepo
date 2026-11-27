@@ -1,0 +1,72 @@
+       IDENTIFICATION DIVISION.                                         00010000
+       PROGRAM-ID. AXAPGM1.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       COPY DFHAID.
+       COPY AXAMST1.
+       01 WS-COMMAREA        PIC X(10) VALUE 'LOGPGM'.
+       01 LOGREC.
+          03 USERID          PIC X(10).
+          03 PASSW           PIC X(10).
+       LINKAGE SECTION.
+       01 DFHCOMMAREA        PIC X(100).
+       PROCEDURE DIVISION.
+       MAIN-PARA.
+           IF EIBCALEN = 0
+               MOVE LOW-VALUES TO AXAMP1O
+               PERFORM 1500-SEND-AXAMP1
+           ELSE
+               PERFORM 3000-PROCESS-PARA
+           END-IF.
+           EXEC CICS
+               RETURN
+               TRANSID('AXA1')
+               COMMAREA(WS-COMMAREA)
+           END-EXEC.
+       1500-SEND-AXAMP1.
+           EXEC CICS
+               SEND MAP('AXAMP1')
+                    MAPSET('AXAMST1')
+                    FROM(AXAMP1O)
+                    ERASE
+           END-EXEC.
+       2000-RECEIVE-PARA.
+           EXEC CICS
+               RECEIVE MAP('AXAMP1')
+                       MAPSET('AXAMST1')
+                       INTO(AXAMP1I)
+           END-EXEC.
+       3000-PROCESS-PARA.
+           EVALUATE EIBAID
+               WHEN DFHENTER
+                   PERFORM 2000-RECEIVE-PARA
+                   PERFORM 3500-VALIDATE-PARA
+               WHEN DFHPF5
+                   MOVE LOW-VALUES TO UIDO, PWDO, ERRMSGO
+                   PERFORM 1500-SEND-AXAMP1
+               WHEN OTHER
+                   MOVE 'INVALID KEY PRESSED' TO ERRMSGO
+                   PERFORM 1500-SEND-AXAMP1
+           END-EVALUATE.
+       3500-VALIDATE-PARA.
+           MOVE UIDI TO USERID.
+           EXEC CICS
+               READ FILE('LOGFILE')
+                    RIDFLD(USERID)
+                    INTO(LOGREC)
+           END-EXEC.
+           EVALUATE EIBRESP
+               WHEN DFHRESP(NORMAL)
+                   IF PWDI = PASSW
+                       EXEC CICS
+                           XCTL PROGRAM('OPTPGM')
+                       END-EXEC
+                   ELSE
+                       MOVE 'INVALID PASSWORD ENTERED' TO ERRMSGO
+                       PERFORM 1500-SEND-AXAMP1
+                   END-IF
+               WHEN DFHRESP(NOTFND)
+                       MOVE 'INVALID USER ID ENTERED' TO ERRMSGO
+                       PERFORM 1500-SEND-AXAMP1
+           END-EVALUATE.
+

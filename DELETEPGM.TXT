@@ -1,0 +1,94 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. AXAPGM6.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       COPY DFHAID.
+       COPY AXAMST3.
+       COPY POLCOPY.
+       01 WS-COMMAREA    PIC X(10) VALUE 'AXAPGM6'.
+       01 POLKEY         PIC X(10).
+       LINKAGE SECTION.
+       01 DFHCOMMAREA    PIC X(100).
+       PROCEDURE DIVISION.
+       MAIN-PARA.
+           IF EIBCALEN = 0
+               MOVE LOW-VALUES TO AXAMP3O
+               PERFORM 1500-SEND-AXAMP3
+           ELSE
+               PERFORM 3000-PROCESS-PARA
+           END-IF
+           EXEC CICS
+               RETURN
+               TRANSID('AXA6')
+               COMMAREA(WS-COMMAREA)
+           END-EXEC.
+       1500-SEND-AXAMP3.
+           EXEC CICS
+              SEND MAP('AXAMP3')
+                   MAPSET('AXAMST3')
+                   FROM(AXAMP3O)
+                   ERASE
+                   FREEKB
+           END-EXEC.
+       2000-RECEIVE-PARA.
+                   EXEC CICS
+                      RECEIVE MAP('AXAMP3')
+                           MAPSET('AXAMST3')
+                           INTO(AXAMP3I)
+                   END-EXEC.
+       3000-PROCESS-PARA.
+           EVALUATE EIBAID
+               WHEN DFHENTER
+                   PERFORM 2000-RECEIVE-PARA
+                   PERFORM 3500-READ-PARA
+               WHEN DFHPF7
+                   PERFORM 2000-RECEIVE-PARA
+                   PERFORM 5000-DELETE-PARA
+               WHEN DFHPF3
+                   EXEC CICS
+                       XCTL PROGRAM('AXAPGM2')
+                   END-EXEC
+               WHEN DFHPF12
+                   EXEC CICS
+                       XCTL PROGRAM('AXAPGM1')
+                   END-EXEC
+               WHEN DFHPF5
+                   MOVE LOW-VALUES TO AXAMP3O
+                   PERFORM 1500-SEND-AXAMP3
+               WHEN OTHER
+                   MOVE 'INVALID KEY PRESSED' TO ERRMSGO
+                   PERFORM 1500-SEND-AXAMP3
+           END-EVALUATE.
+       3500-READ-PARA.
+           MOVE POLNUMI TO POLNUM.
+                   EXEC CICS
+                        READ FILE('POLFILE2')
+                         RIDFLD(POLNUM)
+                           INTO(POLREC)
+                   END-EXEC.
+           EVALUATE EIBRESP
+               WHEN DFHRESP(NORMAL)
+                   MOVE POLAMT   TO POLAMTO
+                   MOVE POLTYP   TO POLTYPO
+                   MOVE PREMAMT  TO PREMAMTO
+               WHEN DFHRESP(NOTFND)
+                   MOVE 'INVALID POLICY NUMBER' TO ERRMSGO
+           END-EVALUATE.
+           PERFORM 1500-SEND-AXAMP3.
+       5000-DELETE-PARA.
+           MOVE POLNUMI TO POLNUM.
+                   EXEC CICS
+                        DELETE FILE('POLFILE2')
+                         RIDFLD(POLNUM)
+                   END-EXEC.
+           EVALUATE EIBRESP
+             WHEN DFHRESP(NORMAL)
+                 MOVE LOW-VALUES TO AXAMP3O
+                 MOVE 'POLICY DELETED SUCCESSFULLY' TO ERRMSGO
+             WHEN DFHRESP(NOTFND)
+                 MOVE 'POLICY NOT FOUND' TO ERRMSGO
+             WHEN OTHER
+                 MOVE 'DELETE FAILED' TO ERRMSGO
+           END-EVALUATE.
+           PERFORM 1500-SEND-AXAMP3.
+

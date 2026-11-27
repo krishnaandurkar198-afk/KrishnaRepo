@@ -1,0 +1,76 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. AXAPGM3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       COPY DFHAID.
+       COPY AXAMST3.
+       01 WS-COMMAREA    PIC X(10) VALUE 'AXAPGM3'.
+       01 POLKEY         PIC X(10).
+       01 POLREC.
+          05 POLNUM   PIC X(10).
+          05 POLAMT   PIC 9(10).
+          05 POLTYP   PIC X(10).
+          05 PREMAMT  PIC 9(10).
+       LINKAGE SECTION.
+       01 DFHCOMMAREA    PIC X(100).
+       PROCEDURE DIVISION.
+       MAIN-PARA.
+           IF EIBCALEN = 0
+              MOVE LOW-VALUES TO AXAMP3O
+              PERFORM 1500-SEND-AXAMP3
+           ELSE
+              PERFORM 3000-PROCESS-PARA
+           END-IF.
+           EXEC CICS
+              RETURN
+              TRANSID('AXA3')
+              COMMAREA(WS-COMMAREA)
+           END-EXEC.
+       1500-SEND-AXAMP3.
+           EXEC CICS
+              SEND MAP('AXAMP3')
+                   MAPSET('AXAMST3')
+                   FROM(AXAMP3O)
+                   ERASE
+           END-EXEC.
+       2000-RECEIVE-PARA.
+           EXEC CICS
+              RECEIVE MAP('AXAMP3')
+                   MAPSET('AXAMST3')
+                   INTO(AXAMP3I)
+           END-EXEC.
+       3000-PROCESS-PARA.
+           EVALUATE EIBAID
+               WHEN DFHENTER
+                 PERFORM 2000-RECEIVE-PARA
+                 PERFORM 3500-WRITE-PARA
+               WHEN DFHPF3
+                 EXEC CICS
+                    XCTL PROGRAM('AXAPGM2')
+                 END-EXEC
+               WHEN DFHPF12
+                 EXEC CICS
+                    XCTL PROGRAM('AXAPGM1')
+                 END-EXEC
+               WHEN DFHPF5
+                 MOVE LOW-VALUES TO AXAMP3O
+                 PERFORM 1500-SEND-AXAMP3
+               WHEN OTHER
+                 MOVE 'INVALID KEY PRESSED' TO ERRMSGO
+                 PERFORM 1500-SEND-AXAMP3
+           END-EVALUATE.
+       3500-WRITE-PARA.
+           MOVE POLNUMI TO POLNUM
+                           POLKEY.
+           MOVE POLAMTI  TO POLAMT.
+           MOVE POLTYPI  TO POLTYP.
+           MOVE PREMAMTI TO PREMAMT.
+           EXEC CICS
+               WRITE
+                  FILE('POLFILE2')
+                  FROM(POLREC)
+                  RIDFLD(POLKEY)
+           END-EXEC.
+           MOVE 'POAXAY SAVED SUCCESSFULLY' TO ERRMSGO.
+           PERFORM 1500-SEND-AXAMP3.
+
